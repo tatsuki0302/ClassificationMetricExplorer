@@ -1,0 +1,1269 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Classification Metric Explorer</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #f6f7f9;
+      --surface: #ffffff;
+      --surface-2: #edf3f5;
+      --ink: #15202b;
+      --muted: #61717d;
+      --line: #d7e0e5;
+      --positive: #2f8f48;
+      --positive-fill: rgba(84, 170, 87, 0.52);
+      --negative: #1f5aa6;
+      --negative-fill: rgba(63, 157, 173, 0.42);
+      --false-negative: rgba(226, 84, 98, 0.58);
+      --false-positive: rgba(236, 190, 69, 0.62);
+      --accent: #c95f1a;
+      --accent-2: #ca7a20;
+      --focus: #0e6f91;
+      --control-bg: #fbfcfd;
+      --metric-bg: #fbfcfd;
+      --canvas-bg: #ffffff;
+      --cell-head: #e3eaef;
+      --cell-tp: rgba(84, 170, 87, 0.22);
+      --cell-tn: rgba(63, 157, 173, 0.2);
+      --cell-fn: rgba(226, 84, 98, 0.2);
+      --cell-fp: rgba(236, 190, 69, 0.25);
+      --axis: #768691;
+      --grid: #e4eaee;
+      --grid-soft: #e6ecef;
+      --chart-text: #52636f;
+      --chart-label: #1a2a34;
+      --threshold-bg: #fff7ed;
+      --curve-guide: #bbc7ce;
+      --marker-ring: #ffffff;
+      --shadow: 0 1px 2px rgba(15, 31, 42, 0.04);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+
+    [data-theme="dark"] {
+      color-scheme: dark;
+      --bg: #101419;
+      --surface: #171d23;
+      --surface-2: #202934;
+      --ink: #edf3f7;
+      --muted: #9fb0bd;
+      --line: #33414d;
+      --positive: #7ed08b;
+      --positive-fill: rgba(92, 190, 103, 0.45);
+      --negative: #6fa8e8;
+      --negative-fill: rgba(82, 166, 190, 0.34);
+      --false-negative: rgba(232, 96, 112, 0.52);
+      --false-positive: rgba(237, 198, 85, 0.58);
+      --accent: #f08a35;
+      --accent-2: #f0a03b;
+      --focus: #48b5d6;
+      --control-bg: #131920;
+      --metric-bg: #131920;
+      --canvas-bg: #11171d;
+      --cell-head: #26313c;
+      --cell-tp: rgba(92, 190, 103, 0.22);
+      --cell-tn: rgba(82, 166, 190, 0.2);
+      --cell-fn: rgba(232, 96, 112, 0.22);
+      --cell-fp: rgba(237, 198, 85, 0.22);
+      --axis: #90a1ad;
+      --grid: #293641;
+      --grid-soft: #27333d;
+      --chart-text: #a5b4bf;
+      --chart-label: #eef5f7;
+      --threshold-bg: #2a2018;
+      --curve-guide: #53616c;
+      --marker-ring: #11171d;
+      --shadow: 0 1px 2px rgba(0, 0, 0, 0.28);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: var(--bg);
+      color: var(--ink);
+    }
+
+    button,
+    input,
+    select {
+      font: inherit;
+    }
+
+    .app {
+      min-height: 100vh;
+      display: grid;
+      grid-template-rows: auto auto 1fr;
+    }
+
+    header {
+      display: flex;
+      justify-content: space-between;
+      gap: 20px;
+      align-items: center;
+      padding: 18px 24px 14px;
+      border-bottom: 1px solid var(--line);
+      background: var(--surface);
+    }
+
+    h1 {
+      margin: 0;
+      font-size: clamp(1.25rem, 2vw, 1.75rem);
+      line-height: 1.15;
+      letter-spacing: 0;
+    }
+
+    .header-copy {
+      margin-top: 5px;
+      color: var(--muted);
+      font-size: 0.94rem;
+    }
+
+    .header-actions {
+      display: grid;
+      gap: 8px;
+      justify-items: end;
+    }
+
+    .preset-row,
+    .theme-row {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      gap: 8px;
+      align-items: center;
+    }
+
+    .scenario-label,
+    .theme-label {
+      color: var(--muted);
+      font-size: 0.86rem;
+      white-space: nowrap;
+    }
+
+    .preset,
+    .theme-toggle {
+      border: 1px solid var(--line);
+      background: var(--surface);
+      color: var(--ink);
+      min-height: 34px;
+      padding: 0 12px;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+
+    .preset:hover,
+    .preset:focus-visible,
+    .theme-toggle:hover,
+    .theme-toggle:focus-visible {
+      border-color: var(--focus);
+      outline: none;
+    }
+
+    .controls {
+      display: grid;
+      grid-template-columns: minmax(220px, 1.2fr) repeat(5, minmax(150px, 1fr));
+      gap: 14px;
+      padding: 14px 24px;
+      border-bottom: 1px solid var(--line);
+      background: var(--control-bg);
+    }
+
+    .control {
+      min-width: 0;
+    }
+
+    .control label {
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 7px;
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+
+    .value {
+      color: var(--ink);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--focus);
+    }
+
+    input[type="number"] {
+      width: 100%;
+      height: 32px;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 0 10px;
+      color: var(--ink);
+      background: var(--surface);
+    }
+
+    main {
+      display: grid;
+      grid-template-columns: minmax(420px, 1.35fr) minmax(300px, 0.85fr);
+      gap: 16px;
+      align-items: start;
+      padding: 16px 24px 24px;
+      min-height: 0;
+    }
+
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      min-width: 0;
+      min-height: 0;
+      overflow: hidden;
+      box-shadow: var(--shadow);
+    }
+
+    .panel-header {
+      display: flex;
+      justify-content: space-between;
+      gap: 14px;
+      align-items: start;
+      padding: 14px 16px 10px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    h2 {
+      margin: 0;
+      font-size: 1rem;
+      letter-spacing: 0;
+    }
+
+    .subtle {
+      color: var(--muted);
+      font-size: 0.82rem;
+      margin-top: 3px;
+    }
+
+    .chart-wrap {
+      padding: 12px 14px 16px;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      background: var(--canvas-bg);
+      border: 1px solid var(--line);
+      border-radius: 8px;
+    }
+
+    #distributionChart {
+      height: 430px;
+      cursor: ew-resize;
+      touch-action: none;
+    }
+
+    .right-stack {
+      display: grid;
+      grid-template-rows: auto 1fr;
+      gap: 16px;
+      min-height: 0;
+    }
+
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+      padding: 14px;
+    }
+
+    .metric {
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 10px 11px;
+      min-width: 0;
+      background: var(--metric-bg);
+    }
+
+    .metric-name {
+      color: var(--muted);
+      font-size: 0.76rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    .metric-value {
+      margin-top: 4px;
+      font-size: clamp(1.15rem, 2.4vw, 1.65rem);
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      line-height: 1.05;
+    }
+
+    .metric-detail {
+      margin-top: 4px;
+      color: var(--muted);
+      font-size: 0.78rem;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .matrix {
+      display: grid;
+      grid-template-columns: 76px repeat(2, minmax(0, 1fr));
+      gap: 1px;
+      padding: 0 14px 14px;
+      font-size: 0.82rem;
+      color: var(--ink);
+    }
+
+    .cell {
+      min-height: 48px;
+      display: grid;
+      align-content: center;
+      justify-items: center;
+      padding: 7px 6px;
+      background: var(--surface-2);
+      font-variant-numeric: tabular-nums;
+      text-align: center;
+    }
+
+    .cell.head {
+      background: var(--cell-head);
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    .cell.tp {
+      background: var(--cell-tp);
+    }
+
+    .cell.tn {
+      background: var(--cell-tn);
+    }
+
+    .cell.fp {
+      background: var(--cell-fp);
+    }
+
+    .cell.fn {
+      background: var(--cell-fn);
+    }
+
+    .curve-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+      padding: 14px;
+      min-height: 0;
+    }
+
+    .curve canvas {
+      height: 250px;
+    }
+
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px 14px;
+      align-items: center;
+      color: var(--muted);
+      font-size: 0.8rem;
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .swatch {
+      width: 14px;
+      height: 9px;
+      border-radius: 3px;
+      border: 1px solid rgba(0, 0, 0, 0.12);
+      flex: 0 0 auto;
+    }
+
+    .swatch.pos {
+      background: var(--positive-fill);
+      border-color: var(--positive);
+    }
+
+    .swatch.neg {
+      background: var(--negative-fill);
+      border-color: var(--negative);
+    }
+
+    .swatch.err {
+      background: var(--false-positive);
+      border-color: #b48513;
+    }
+
+    .swatch.fn {
+      background: var(--false-negative);
+      border-color: #c54d61;
+    }
+
+    .outcome-legend {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(130px, 1fr));
+      gap: 10px;
+      padding: 0 14px 14px;
+    }
+
+    .outcome-item {
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      padding: 9px 10px;
+      background: var(--metric-bg);
+      min-width: 0;
+    }
+
+    .outcome-title {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      color: var(--muted);
+      font-size: 0.78rem;
+      font-weight: 700;
+    }
+
+    .outcome-count {
+      margin-top: 4px;
+      color: var(--ink);
+      font-size: 1.05rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .outcome-note {
+      margin-top: 2px;
+      color: var(--muted);
+      font-size: 0.74rem;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    @media (max-width: 1180px) {
+      .controls {
+        grid-template-columns: repeat(3, minmax(170px, 1fr));
+      }
+
+      main {
+        grid-template-columns: 1fr;
+      }
+
+      .right-stack {
+        grid-template-rows: auto auto;
+      }
+    }
+
+    @media (max-width: 720px) {
+      header {
+        align-items: stretch;
+        flex-direction: column;
+        padding: 16px;
+      }
+
+      .preset-row {
+        justify-content: flex-start;
+      }
+
+      .header-actions {
+        justify-items: start;
+      }
+
+      .theme-row {
+        justify-content: flex-start;
+      }
+
+      .controls {
+        grid-template-columns: 1fr;
+        padding: 12px 16px;
+      }
+
+      main {
+        grid-template-columns: 1fr;
+        padding: 12px 16px 18px;
+      }
+
+      #distributionChart {
+        height: 340px;
+      }
+
+      .metrics-grid,
+      .curve-grid {
+        grid-template-columns: 1fr;
+      }
+
+      .outcome-legend {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      .matrix {
+        grid-template-columns: 62px repeat(2, minmax(0, 1fr));
+        font-size: 0.75rem;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <div>
+        <h1>Classification Metric Explorer</h1>
+        <div class="header-copy">Move the threshold and class balance to see how scores, counts, ROC, and PR curves change.</div>
+      </div>
+      <div class="header-actions">
+        <div class="preset-row" aria-label="Scenario presets">
+          <span class="scenario-label">シナリオ:</span>
+          <button class="preset" data-preset="separated">良好なモデル</button>
+          <button class="preset" data-preset="overlap">不良なモデル</button>
+          <button class="preset" data-preset="rare">陽性が希少</button>
+        </div>
+        <div class="theme-row" aria-label="Theme">
+          <span class="theme-label">表示:</span>
+          <button class="theme-toggle" id="themeToggle" type="button">ダークモード</button>
+        </div>
+      </div>
+    </header>
+
+    <section class="controls" aria-label="Model and data controls">
+      <div class="control">
+        <label for="threshold">Threshold <span class="value" id="thresholdValue">0.50</span></label>
+        <input id="threshold" type="range" min="0" max="1" step="0.001" value="0.5">
+      </div>
+      <div class="control">
+        <label for="prevalence">Positive rate <span class="value" id="prevalenceValue">50.0%</span></label>
+        <input id="prevalence" type="range" min="0.001" max="0.999" step="0.001" value="0.5">
+      </div>
+      <div class="control">
+        <label for="totalSamples">Total samples <span class="value" id="totalSamplesValue">10000</span></label>
+        <input id="totalSamples" type="number" min="10" max="1000000" step="10" value="10000">
+      </div>
+      <div class="control">
+        <label for="negativeMean">Negative mean <span class="value" id="negativeMeanValue">0.28</span></label>
+        <input id="negativeMean" type="range" min="0.02" max="0.98" step="0.001" value="0.28">
+      </div>
+      <div class="control">
+        <label for="positiveMean">Positive mean <span class="value" id="positiveMeanValue">0.72</span></label>
+        <input id="positiveMean" type="range" min="0.02" max="0.98" step="0.001" value="0.72">
+      </div>
+      <div class="control">
+        <label for="spread">Distribution spread <span class="value" id="spreadValue">0.13</span></label>
+        <input id="spread" type="range" min="0.04" max="0.28" step="0.001" value="0.13">
+      </div>
+    </section>
+
+    <main>
+      <section class="panel">
+        <div class="panel-header">
+          <div>
+            <h2>Predicted Score Distributions</h2>
+            <div class="subtle">Areas are weighted by the selected class proportions.</div>
+          </div>
+          <div class="legend" aria-label="Distribution legend">
+            <span class="legend-item"><span class="swatch neg"></span>Actual negative</span>
+            <span class="legend-item"><span class="swatch pos"></span>Actual positive</span>
+            <span class="legend-item"><span class="swatch fn"></span>FN</span>
+            <span class="legend-item"><span class="swatch err"></span>FP</span>
+          </div>
+        </div>
+        <div class="chart-wrap">
+          <canvas id="distributionChart" width="1100" height="560" aria-label="Distribution chart"></canvas>
+        </div>
+        <div class="outcome-legend" aria-label="Threshold outcome legend">
+          <div class="outcome-item">
+            <div class="outcome-title"><span class="swatch neg"></span>TN</div>
+            <div class="outcome-count" id="tnLegend">0</div>
+            <div class="outcome-note">Actual - / Predicted -</div>
+          </div>
+          <div class="outcome-item">
+            <div class="outcome-title"><span class="swatch err"></span>FP</div>
+            <div class="outcome-count" id="fpLegend">0</div>
+            <div class="outcome-note">Actual - / Predicted +</div>
+          </div>
+          <div class="outcome-item">
+            <div class="outcome-title"><span class="swatch fn"></span>FN</div>
+            <div class="outcome-count" id="fnLegend">0</div>
+            <div class="outcome-note">Actual + / Predicted -</div>
+          </div>
+          <div class="outcome-item">
+            <div class="outcome-title"><span class="swatch pos"></span>TP</div>
+            <div class="outcome-count" id="tpLegend">0</div>
+            <div class="outcome-note">Actual + / Predicted +</div>
+          </div>
+        </div>
+      </section>
+
+      <div class="right-stack">
+        <section class="panel">
+          <div class="panel-header">
+            <div>
+              <h2>Threshold Metrics</h2>
+              <div class="subtle" id="countSummary">Positive: 5000, Negative: 5000</div>
+            </div>
+          </div>
+          <div class="metrics-grid" id="metricsGrid"></div>
+          <div class="matrix" aria-label="Confusion matrix">
+            <div class="cell head"></div>
+            <div class="cell head">Predicted negative</div>
+            <div class="cell head">Predicted positive</div>
+            <div class="cell head">Actual negative</div>
+            <div class="cell tn" id="tnCell"></div>
+            <div class="cell fp" id="fpCell"></div>
+            <div class="cell head">Actual positive</div>
+            <div class="cell fn" id="fnCell"></div>
+            <div class="cell tp" id="tpCell"></div>
+          </div>
+        </section>
+
+        <section class="panel">
+          <div class="panel-header">
+            <div>
+              <h2>Operating Curves</h2>
+              <div class="subtle">The marker shows the current threshold.</div>
+            </div>
+          </div>
+          <div class="curve-grid">
+            <div class="curve">
+              <canvas id="rocChart" width="520" height="360" aria-label="ROC curve"></canvas>
+            </div>
+            <div class="curve">
+              <canvas id="prChart" width="520" height="360" aria-label="Precision recall curve"></canvas>
+            </div>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    const controls = {
+      threshold: document.getElementById("threshold"),
+      prevalence: document.getElementById("prevalence"),
+      totalSamples: document.getElementById("totalSamples"),
+      negativeMean: document.getElementById("negativeMean"),
+      positiveMean: document.getElementById("positiveMean"),
+      spread: document.getElementById("spread")
+    };
+
+    const valueEls = {
+      threshold: document.getElementById("thresholdValue"),
+      prevalence: document.getElementById("prevalenceValue"),
+      totalSamples: document.getElementById("totalSamplesValue"),
+      negativeMean: document.getElementById("negativeMeanValue"),
+      positiveMean: document.getElementById("positiveMeanValue"),
+      spread: document.getElementById("spreadValue")
+    };
+
+    const canvases = {
+      distribution: document.getElementById("distributionChart"),
+      roc: document.getElementById("rocChart"),
+      pr: document.getElementById("prChart")
+    };
+    const themeToggle = document.getElementById("themeToggle");
+
+    const state = {
+      threshold: 0.5,
+      prevalence: 0.5,
+      totalSamples: 10000,
+      negativeMean: 0.28,
+      positiveMean: 0.72,
+      spread: 0.13
+    };
+
+    const metricsGrid = document.getElementById("metricsGrid");
+    const countSummary = document.getElementById("countSummary");
+    const matrixEls = {
+      tn: document.getElementById("tnCell"),
+      fp: document.getElementById("fpCell"),
+      fn: document.getElementById("fnCell"),
+      tp: document.getElementById("tpCell")
+    };
+    const outcomeLegendEls = {
+      tn: document.getElementById("tnLegend"),
+      fp: document.getElementById("fpLegend"),
+      fn: document.getElementById("fnLegend"),
+      tp: document.getElementById("tpLegend")
+    };
+
+    const presets = {
+      separated: {
+        threshold: 0.5,
+        prevalence: 0.5,
+        totalSamples: 10000,
+        negativeMean: 0.26,
+        positiveMean: 0.74,
+        spread: 0.11
+      },
+      overlap: {
+        threshold: 0.5,
+        prevalence: 0.5,
+        totalSamples: 10000,
+        negativeMean: 0.42,
+        positiveMean: 0.58,
+        spread: 0.16
+      },
+      rare: {
+        threshold: 0.72,
+        prevalence: 0.03,
+        totalSamples: 10000,
+        negativeMean: 0.25,
+        positiveMean: 0.68,
+        spread: 0.14
+      }
+    };
+
+    const metricDefs = [
+      ["accuracy", "Accuracy", "(TP + TN) / all"],
+      ["precision", "Precision", "TP / (TP + FP)"],
+      ["recall", "Recall", "TP / (TP + FN)"],
+      ["specificity", "Specificity", "TN / (TN + FP)"],
+      ["f1", "F1", "2TP / (2TP + FP + FN)"]
+    ];
+
+    function gaussian(x, mean, sd) {
+      const z = (x - mean) / sd;
+      return Math.exp(-0.5 * z * z) / (sd * Math.sqrt(2 * Math.PI));
+    }
+
+    function distributionParams() {
+      const negSd = state.spread;
+      const posSd = state.spread;
+      return {
+        negMean: state.negativeMean,
+        posMean: state.positiveMean,
+        negSd,
+        posSd
+      };
+    }
+
+    function tailProbability(mean, sd, threshold, side) {
+      const steps = 900;
+      const start = side === "right" ? threshold : 0;
+      const end = side === "right" ? 1 : threshold;
+      if (end <= start) return 0;
+      let area = 0;
+      const dx = (end - start) / steps;
+      for (let i = 0; i < steps; i += 1) {
+        const x1 = start + i * dx;
+        const x2 = x1 + dx;
+        const xm = (x1 + x2) / 2;
+        area += gaussian(xm, mean, sd) * dx;
+      }
+      const norm = truncatedArea(mean, sd);
+      return norm === 0 ? 0 : area / norm;
+    }
+
+    function truncatedArea(mean, sd) {
+      const steps = 900;
+      let area = 0;
+      const dx = 1 / steps;
+      for (let i = 0; i < steps; i += 1) {
+        const xm = (i + 0.5) * dx;
+        area += gaussian(xm, mean, sd) * dx;
+      }
+      return area;
+    }
+
+    function confusionAt(threshold) {
+      const { negMean, posMean, negSd, posSd } = distributionParams();
+      const positive = state.totalSamples * state.prevalence;
+      const negative = state.totalSamples - positive;
+      const tpr = tailProbability(posMean, posSd, threshold, "right");
+      const fpr = tailProbability(negMean, negSd, threshold, "right");
+      const tp = positive * tpr;
+      const fn = positive - tp;
+      const fp = negative * fpr;
+      const tn = negative - fp;
+      return { tp, fp, tn, fn, tpr, fpr };
+    }
+
+    function safeDivide(numerator, denominator) {
+      return denominator === 0 ? 0 : numerator / denominator;
+    }
+
+    function metricsFromConfusion(c) {
+      const accuracy = safeDivide(c.tp + c.tn, c.tp + c.tn + c.fp + c.fn);
+      const precision = safeDivide(c.tp, c.tp + c.fp);
+      const recall = safeDivide(c.tp, c.tp + c.fn);
+      const specificity = safeDivide(c.tn, c.tn + c.fp);
+      const f1 = safeDivide(2 * precision * recall, precision + recall);
+      return { accuracy, precision, recall, specificity, f1 };
+    }
+
+    function curvePoints() {
+      const roc = [];
+      const pr = [];
+      const steps = 180;
+      for (let i = 0; i <= steps; i += 1) {
+        const threshold = 1 - i / steps;
+        const c = confusionAt(threshold);
+        const m = metricsFromConfusion(c);
+        roc.push({ x: c.fpr, y: m.recall, threshold });
+        pr.push({ x: m.recall, y: m.precision, threshold });
+      }
+      return { roc, pr };
+    }
+
+    function areaUnderCurve(points) {
+      let area = 0;
+      for (let i = 1; i < points.length; i += 1) {
+        const prev = points[i - 1];
+        const curr = points[i];
+        area += Math.abs(curr.x - prev.x) * (curr.y + prev.y) / 2;
+      }
+      return area;
+    }
+
+    function setupCanvas(canvas) {
+      const ratio = window.devicePixelRatio || 1;
+      const rect = canvas.getBoundingClientRect();
+      const width = Math.max(320, Math.round(rect.width));
+      const height = Math.max(220, Math.round(rect.height));
+      if (canvas.width !== Math.round(width * ratio) || canvas.height !== Math.round(height * ratio)) {
+        canvas.width = Math.round(width * ratio);
+        canvas.height = Math.round(height * ratio);
+      }
+      const ctx = canvas.getContext("2d");
+      ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+      return { ctx, width, height };
+    }
+
+    function drawAxes(ctx, plot, labels) {
+      ctx.strokeStyle = getCss("--axis");
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(plot.left, plot.bottom);
+      ctx.lineTo(plot.right, plot.bottom);
+      ctx.moveTo(plot.left, plot.bottom);
+      ctx.lineTo(plot.left, plot.top);
+      ctx.stroke();
+
+      ctx.fillStyle = getCss("--chart-text");
+      ctx.font = "12px system-ui, sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(labels.x, (plot.left + plot.right) / 2, plot.bottom + 36);
+      ctx.save();
+      ctx.translate(plot.left - 38, (plot.top + plot.bottom) / 2);
+      ctx.rotate(-Math.PI / 2);
+      ctx.fillText(labels.y, 0, 0);
+      ctx.restore();
+    }
+
+    function drawDistribution() {
+      const { ctx, width, height } = setupCanvas(canvases.distribution);
+      ctx.clearRect(0, 0, width, height);
+
+      const plot = {
+        left: 58,
+        right: width - 24,
+        top: 24,
+        bottom: height - 58
+      };
+      const plotW = plot.right - plot.left;
+      const plotH = plot.bottom - plot.top;
+      const { negMean, posMean, negSd, posSd } = distributionParams();
+      const negWeight = 1 - state.prevalence;
+      const posWeight = state.prevalence;
+      const normNeg = truncatedArea(negMean, negSd);
+      const normPos = truncatedArea(posMean, posSd);
+      const samples = 240;
+      const points = [];
+      let maxY = 0;
+      for (let i = 0; i <= samples; i += 1) {
+        const x = i / samples;
+        const negY = negWeight * gaussian(x, negMean, negSd) / normNeg;
+        const posY = posWeight * gaussian(x, posMean, posSd) / normPos;
+        maxY = Math.max(maxY, negY, posY);
+        points.push({ x, negY, posY });
+      }
+      maxY *= 1.18;
+
+      ctx.fillStyle = getCss("--canvas-bg");
+      ctx.fillRect(0, 0, width, height);
+      drawAxes(ctx, plot, { x: "Predicted positive score", y: "Weighted density" });
+
+      ctx.strokeStyle = getCss("--grid");
+      ctx.lineWidth = 1;
+      ctx.fillStyle = getCss("--chart-text");
+      ctx.font = "11px system-ui, sans-serif";
+      ctx.textAlign = "center";
+      for (let i = 0; i <= 10; i += 1) {
+        const x = plot.left + plotW * i / 10;
+        ctx.beginPath();
+        ctx.moveTo(x, plot.bottom);
+        ctx.lineTo(x, plot.bottom + 5);
+        ctx.stroke();
+        ctx.fillText((i / 10).toFixed(1), x, plot.bottom + 20);
+      }
+
+      function toCanvas(point, key) {
+        return {
+          x: plot.left + point.x * plotW,
+          y: plot.bottom - point[key] / maxY * plotH
+        };
+      }
+
+      function drawFilled(pointsToDraw, key, fill, stroke) {
+        ctx.beginPath();
+        ctx.moveTo(plot.left, plot.bottom);
+        pointsToDraw.forEach((point) => {
+          const p = toCanvas(point, key);
+          ctx.lineTo(p.x, p.y);
+        });
+        ctx.lineTo(plot.right, plot.bottom);
+        ctx.closePath();
+        ctx.fillStyle = fill;
+        ctx.fill();
+        ctx.strokeStyle = stroke;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        pointsToDraw.forEach((point, index) => {
+          const p = toCanvas(point, key);
+          if (index === 0) ctx.moveTo(p.x, p.y);
+          else ctx.lineTo(p.x, p.y);
+        });
+        ctx.stroke();
+      }
+
+      drawFilled(points, "negY", getCss("--negative-fill"), getCss("--negative"));
+      drawFilled(points, "posY", getCss("--positive-fill"), getCss("--positive"));
+
+      const thresholdX = plot.left + state.threshold * plotW;
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(plot.left, plot.top, plotW, plotH);
+      ctx.clip();
+      fillErrorRegion(ctx, points, "posY", 0, state.threshold, plot, maxY, getCss("--false-negative"));
+      fillErrorRegion(ctx, points, "negY", state.threshold, 1, plot, maxY, getCss("--false-positive"));
+      ctx.restore();
+
+      ctx.strokeStyle = getCss("--accent");
+      ctx.lineWidth = 2;
+      ctx.setLineDash([7, 5]);
+      ctx.beginPath();
+      ctx.moveTo(thresholdX, plot.top);
+      ctx.lineTo(thresholdX, plot.bottom);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      const labelY = plot.top + 18;
+      const labelW = 118;
+      const labelX = clamp(thresholdX + 8, plot.left + 6, plot.right - labelW - 6);
+      ctx.fillStyle = getCss("--threshold-bg");
+      ctx.strokeStyle = getCss("--accent");
+      roundedRect(ctx, labelX, labelY - 16, labelW, 30, 7);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = getCss("--accent");
+      ctx.font = "12px system-ui, sans-serif";
+      ctx.textAlign = "left";
+      ctx.fillText(`Threshold = ${state.threshold.toFixed(3)}`, labelX + 8, labelY + 3);
+    }
+
+    function fillErrorRegion(ctx, points, key, start, end, plot, maxY, fill) {
+      const plotW = plot.right - plot.left;
+      const plotH = plot.bottom - plot.top;
+      const filtered = points.filter((point) => point.x >= start && point.x <= end);
+      if (filtered.length < 2) return;
+      ctx.beginPath();
+      ctx.moveTo(plot.left + start * plotW, plot.bottom);
+      filtered.forEach((point) => {
+        const x = plot.left + point.x * plotW;
+        const y = plot.bottom - point[key] / maxY * plotH;
+        ctx.lineTo(x, y);
+      });
+      ctx.lineTo(plot.left + end * plotW, plot.bottom);
+      ctx.closePath();
+      ctx.fillStyle = fill;
+      ctx.fill();
+    }
+
+    function drawCurve(canvas, points, marker, options) {
+      const { ctx, width, height } = setupCanvas(canvas);
+      ctx.clearRect(0, 0, width, height);
+      ctx.fillStyle = getCss("--canvas-bg");
+      ctx.fillRect(0, 0, width, height);
+
+      const plot = {
+        left: 52,
+        right: width - 22,
+        top: 24,
+        bottom: height - 52
+      };
+      const plotW = plot.right - plot.left;
+      const plotH = plot.bottom - plot.top;
+      drawAxes(ctx, plot, { x: options.xLabel, y: options.yLabel });
+
+      ctx.strokeStyle = getCss("--grid-soft");
+      ctx.lineWidth = 1;
+      ctx.fillStyle = getCss("--chart-text");
+      ctx.font = "10px system-ui, sans-serif";
+      ctx.textAlign = "center";
+      for (let i = 0; i <= 5; i += 1) {
+        const x = plot.left + i / 5 * plotW;
+        const y = plot.bottom - i / 5 * plotH;
+        ctx.beginPath();
+        ctx.moveTo(x, plot.top);
+        ctx.lineTo(x, plot.bottom);
+        ctx.moveTo(plot.left, y);
+        ctx.lineTo(plot.right, y);
+        ctx.stroke();
+        ctx.fillText((i / 5).toFixed(1), x, plot.bottom + 17);
+        ctx.textAlign = "right";
+        ctx.fillText((i / 5).toFixed(1), plot.left - 8, y + 3);
+        ctx.textAlign = "center";
+      }
+
+      if (options.diagonal) {
+        ctx.strokeStyle = getCss("--curve-guide");
+        ctx.setLineDash([5, 5]);
+        ctx.beginPath();
+        ctx.moveTo(plot.left, plot.bottom);
+        ctx.lineTo(plot.right, plot.top);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      } else {
+        ctx.strokeStyle = getCss("--curve-guide");
+        ctx.setLineDash([5, 5]);
+        const y = plot.bottom - state.prevalence * plotH;
+        ctx.beginPath();
+        ctx.moveTo(plot.left, y);
+        ctx.lineTo(plot.right, y);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+
+      ctx.strokeStyle = getCss("--accent-2");
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      points.forEach((point, index) => {
+        const x = plot.left + clamp01(point.x) * plotW;
+        const y = plot.bottom - clamp01(point.y) * plotH;
+        if (index === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      });
+      ctx.stroke();
+
+      const mx = plot.left + clamp01(marker.x) * plotW;
+      const my = plot.bottom - clamp01(marker.y) * plotH;
+      ctx.fillStyle = getCss("--focus");
+      ctx.strokeStyle = getCss("--marker-ring");
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(mx, my, 5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = getCss("--chart-label");
+      ctx.font = "700 12px system-ui, sans-serif";
+      ctx.textAlign = "right";
+      ctx.fillText(`${options.areaLabel} ${areaUnderCurve(points).toFixed(3)}`, plot.right, plot.top + 12);
+    }
+
+    function roundedRect(ctx, x, y, width, height, radius) {
+      const r = Math.min(radius, width / 2, height / 2);
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.lineTo(x + width - r, y);
+      ctx.arcTo(x + width, y, x + width, y + r, r);
+      ctx.lineTo(x + width, y + height - r);
+      ctx.arcTo(x + width, y + height, x + width - r, y + height, r);
+      ctx.lineTo(x + r, y + height);
+      ctx.arcTo(x, y + height, x, y + height - r, r);
+      ctx.lineTo(x, y + r);
+      ctx.arcTo(x, y, x + r, y, r);
+      ctx.closePath();
+    }
+
+    function renderMetrics() {
+      const c = confusionAt(state.threshold);
+      const metrics = metricsFromConfusion(c);
+      metricsGrid.innerHTML = metricDefs.map(([key, name, detail]) => `
+        <div class="metric">
+          <div class="metric-name">${name}</div>
+          <div class="metric-value">${formatMetric(metrics[key])}</div>
+          <div class="metric-detail">${detail}</div>
+        </div>
+      `).join("");
+
+      matrixEls.tn.textContent = formatCount(c.tn);
+      matrixEls.fp.textContent = formatCount(c.fp);
+      matrixEls.fn.textContent = formatCount(c.fn);
+      matrixEls.tp.textContent = formatCount(c.tp);
+      outcomeLegendEls.tn.textContent = formatCount(c.tn);
+      outcomeLegendEls.fp.textContent = formatCount(c.fp);
+      outcomeLegendEls.fn.textContent = formatCount(c.fn);
+      outcomeLegendEls.tp.textContent = formatCount(c.tp);
+
+      const positive = state.totalSamples * state.prevalence;
+      const negative = state.totalSamples - positive;
+      countSummary.textContent = `Positive: ${formatCount(positive)}, Negative: ${formatCount(negative)}`;
+    }
+
+    function renderCurves() {
+      const curves = curvePoints();
+      const c = confusionAt(state.threshold);
+      const m = metricsFromConfusion(c);
+      drawCurve(canvases.roc, curves.roc, { x: c.fpr, y: m.recall }, {
+        xLabel: "1 - Specificity",
+        yLabel: "Recall",
+        areaLabel: "AUROC",
+        diagonal: true
+      });
+      drawCurve(canvases.pr, curves.pr, { x: m.recall, y: m.precision }, {
+        xLabel: "Recall",
+        yLabel: "Precision",
+        areaLabel: "AUPRC",
+        diagonal: false
+      });
+    }
+
+    function renderControls() {
+      valueEls.threshold.textContent = state.threshold.toFixed(3);
+      valueEls.prevalence.textContent = `${(state.prevalence * 100).toFixed(1)}%`;
+      valueEls.totalSamples.textContent = String(Math.round(state.totalSamples));
+      valueEls.negativeMean.textContent = state.negativeMean.toFixed(3);
+      valueEls.positiveMean.textContent = state.positiveMean.toFixed(3);
+      valueEls.spread.textContent = state.spread.toFixed(3);
+      controls.threshold.value = state.threshold;
+      controls.prevalence.value = state.prevalence;
+      controls.totalSamples.value = state.totalSamples;
+      controls.negativeMean.value = state.negativeMean;
+      controls.positiveMean.value = state.positiveMean;
+      controls.spread.value = state.spread;
+    }
+
+    function render() {
+      renderControls();
+      renderMetrics();
+      drawDistribution();
+      renderCurves();
+    }
+
+    function readControlValues() {
+      state.threshold = clamp01(Number(controls.threshold.value));
+      state.prevalence = clamp(Number(controls.prevalence.value), 0.001, 0.999);
+      state.totalSamples = clamp(Number(controls.totalSamples.value) || 10, 10, 1000000);
+      state.negativeMean = clamp(Number(controls.negativeMean.value), 0.02, 0.98);
+      state.positiveMean = clamp(Number(controls.positiveMean.value), 0.02, 0.98);
+      state.spread = clamp(Number(controls.spread.value), 0.04, 0.28);
+      render();
+    }
+
+    function setPreset(name) {
+      Object.assign(state, presets[name]);
+      render();
+    }
+
+    function applyTheme(theme, persist = false) {
+      const nextTheme = theme === "dark" ? "dark" : "light";
+      document.documentElement.dataset.theme = nextTheme;
+      themeToggle.textContent = nextTheme === "dark" ? "ライトモード" : "ダークモード";
+      themeToggle.setAttribute("aria-pressed", String(nextTheme === "dark"));
+      if (persist) {
+        try {
+          localStorage.setItem("classificationMetricTheme", nextTheme);
+        } catch (error) {
+          // Theme persistence is optional; rendering should not depend on storage.
+        }
+      }
+      render();
+    }
+
+    function initialTheme() {
+      try {
+        const stored = localStorage.getItem("classificationMetricTheme");
+        if (stored === "dark" || stored === "light") return stored;
+      } catch (error) {
+        // Ignore unavailable storage.
+      }
+      const prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+      return prefersDark ? "dark" : "light";
+    }
+
+    function setThresholdFromPointer(event) {
+      const rect = canvases.distribution.getBoundingClientRect();
+      const plotLeft = 58;
+      const plotRight = rect.width - 24;
+      const x = clamp(event.clientX - rect.left, plotLeft, plotRight);
+      state.threshold = clamp01((x - plotLeft) / (plotRight - plotLeft));
+      render();
+    }
+
+    function formatMetric(value) {
+      return Number.isFinite(value) ? value.toFixed(3) : "0.000";
+    }
+
+    function formatCount(value) {
+      return Math.round(value).toLocaleString("en-US");
+    }
+
+    function clamp01(value) {
+      return clamp(value, 0, 1);
+    }
+
+    function clamp(value, min, max) {
+      return Math.min(max, Math.max(min, value));
+    }
+
+    function getCss(name) {
+      return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+    }
+
+    Object.values(controls).forEach((control) => {
+      control.addEventListener("input", readControlValues);
+      control.addEventListener("change", readControlValues);
+    });
+
+    document.querySelectorAll("[data-preset]").forEach((button) => {
+      button.addEventListener("click", () => setPreset(button.dataset.preset));
+    });
+
+    themeToggle.addEventListener("click", () => {
+      const currentTheme = document.documentElement.dataset.theme === "dark" ? "dark" : "light";
+      applyTheme(currentTheme === "dark" ? "light" : "dark", true);
+    });
+
+    let draggingThreshold = false;
+    canvases.distribution.addEventListener("pointerdown", (event) => {
+      draggingThreshold = true;
+      canvases.distribution.setPointerCapture(event.pointerId);
+      setThresholdFromPointer(event);
+    });
+    canvases.distribution.addEventListener("pointermove", (event) => {
+      if (draggingThreshold) setThresholdFromPointer(event);
+    });
+    canvases.distribution.addEventListener("pointerup", () => {
+      draggingThreshold = false;
+    });
+    canvases.distribution.addEventListener("pointercancel", () => {
+      draggingThreshold = false;
+    });
+
+    window.addEventListener("resize", render);
+    applyTheme(initialTheme());
+  </script>
+</body>
+</html>

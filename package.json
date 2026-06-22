@@ -1,0 +1,17 @@
+{
+  "name": "classification-metric-explorer",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Interactive static app for exploring binary classification metrics.",
+  "scripts": {
+    "start": "python3 -m http.server 8000"
+  },
+  "keywords": [
+    "classification",
+    "metrics",
+    "roc",
+    "precision-recall",
+    "confusion-matrix"
+  ],
+  "license": "UNLICENSED"
+}
